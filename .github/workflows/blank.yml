@@ -1,0 +1,38 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Unpack project
+        run: |
+          unzip -q LumenDeep.zip
+          chmod +x lumen/build_apk.sh lumen/tools/*.sh
+      - name: Core tests
+        working-directory: lumen
+        run: ./tools/check.sh
+      - name: Build APK
+        working-directory: lumen
+        run: ./build_apk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lumen-debug-apk
+          path: lumen/LumenDeep-debug.apk
+          if-no-files-found: error
+      - name: Publish APK as Release
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Lumen build ${{ github.run_number }}
+          files: lumen/LumenDeep-debug.apk 
