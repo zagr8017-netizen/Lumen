@@ -14,20 +14,28 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Unpack project
+      - name: Locate project
         run: |
-          unzip -q LumenDeep.zip
-          chmod +x lumen/build_apk.sh lumen/tools/*.sh
+          echo "--- repo root:"; ls -la
+          ZIP=$(ls *.zip 2>/dev/null | head -1 || true)
+          if [ -n "$ZIP" ]; then echo "unpacking: $ZIP"; unzip -q -o "$ZIP" -d _unpacked; fi
+          SCRIPT=$(find . -name build_apk.sh -not -path './.git/*' | head -1)
+          if [ -z "$SCRIPT" ]; then
+            echo "::error::build_apk.sh not found. Upload LumenDeep.zip to the repository ROOT (Add file > Upload files) and commit."
+            exit 1
+          fi
+          DIR=$(dirname "$SCRIPT")
+          echo "project dir: $DIR"
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
+          chmod +x "$DIR"/build_apk.sh "$DIR"/tools/*.sh
       - name: Core tests
-        working-directory: lumen
-        run: ./tools/check.sh
+        run: cd "$PROJECT_DIR" && ./tools/check.sh
       - name: Build APK
-        working-directory: lumen
-        run: ./build_apk.sh
+        run: cd "$PROJECT_DIR" && ./build_apk.sh
       - uses: actions/upload-artifact@v4
         with:
           name: lumen-debug-apk
-          path: lumen/LumenDeep-debug.apk
+          path: ${{ env.PROJECT_DIR }}/LumenDeep-debug.apk
           if-no-files-found: error
       - name: Publish APK as Release
         continue-on-error: true
@@ -35,4 +43,4 @@ jobs:
         with:
           tag_name: build-${{ github.run_number }}
           name: Lumen build ${{ github.run_number }}
-          files: lumen/LumenDeep-debug.apk 
+          files: ${{ env.PROJECT_DIR }}/LumenDeep-debug.apk 
